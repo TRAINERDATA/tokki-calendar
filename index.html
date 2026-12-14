@@ -272,7 +272,13 @@
     cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px';
   }
 
-  function go(delta) { mi = (mi + delta + 12) % 12; draw(); }
+  function go(delta) {
+    const n = mi + delta;
+    if (n < 0 || n > 11) return; // 2027 only: no wrapping from January back to December
+    mi = n; draw();
+    document.getElementById('prev').style.visibility = mi === 0 ? 'hidden' : 'visible';
+    document.getElementById('next').style.visibility = mi === 11 ? 'hidden' : 'visible';
+  }
 
   function tapAt(clientX, clientY) {
     const cv = document.getElementById('cv'), r = cv.getBoundingClientRect();
@@ -347,7 +353,7 @@
   document.getElementById('close').onclick = () => document.getElementById('modal').classList.remove('show');
   window.addEventListener('resize', fit);
 
-  fit(); draw();
+  fit(); go(0);
   // load every Korean glyph we draw, then redraw with the cute fonts
   const allText = MONTHS.map(m => m[0] + m[1] + m[4].map(e => e.d + e.n).join('')).join('') + '0123456789월일화수목금토이천안가요는날·모찌토끼캘린더 ';
   if (document.fonts && document.fonts.load) {
