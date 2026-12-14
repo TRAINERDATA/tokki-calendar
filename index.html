@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>토끼달력</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="토끼달력">
+<meta name="theme-color" content="#FFF6F1">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg, #FFF6F1);
+    font-family: 'Jua', 'Apple SD Gothic Neo', sans-serif;
+    color: #4A3B3F;
+    display: flex; flex-direction: column;
+    height: 100dvh; overflow: hidden;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    transition: background .25s;
+    touch-action: manipulation;
+    -webkit-user-select: none; user-select: none;
+  }
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px 2px; }
+  .nav { width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255,255,255,.75); font: 22px 'Jua', sans-serif; color: #4A3B3F; }
+  .title { font-size: 20px; }
+  .stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 6px 10px; }
+  canvas { border-radius: 22px; box-shadow: 0 8px 24px rgba(74,59,63,.12); touch-action: none; }
+  .panel { background: rgba(255,255,255,.85); border-radius: 26px 26px 0 0; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
+  .hint { text-align: center; font-family: 'Gowun Dodum', sans-serif; font-size: 13px; color: #7A6A6E; margin: 0; }
+  .brushes { display: grid; grid-template-columns: 1fr 1fr 0.8fr; gap: 8px; }
+  .brush { height: 46px; border-radius: 16px; border: 2px solid transparent; font: 16px 'Jua', sans-serif; color: #4A3B3F; background: #F4EEF0; }
+  .brush[data-b="go"] { background: #DDF5E6; color: #2F7A52; }
+  .brush[data-b="stay"] { background: #ECE6E8; color: #6E5E62; }
+  .brush.on { border-color: #4A3B3F; box-shadow: 0 3px 0 #4A3B3F; transform: translateY(-2px); }
+  .row { display: flex; gap: 8px; }
+  .save { flex: 1; height: 50px; border: 0; border-radius: 18px; background: #F07C93; color: #fff; font: 18px 'Jua', sans-serif; box-shadow: 0 4px 0 #C95D73; }
+  .save:active { transform: translateY(2px); box-shadow: 0 2px 0 #C95D73; }
+  .wk { height: 50px; padding: 0 14px; border: 0; border-radius: 18px; background: #FFF0D9; color: #9A5B12; font: 15px 'Jua', sans-serif; }
+  .modal { position: fixed; inset: 0; background: rgba(40,30,33,.6); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; z-index: 10; }
+  .modal.show { display: flex; }
+  .modal img { max-width: 100%; max-height: 72vh; border-radius: 18px; -webkit-touch-callout: default; user-select: auto; -webkit-user-select: auto; }
+  .modal p { color: #fff; margin: 0; font-size: 16px; text-align: center; }
+  .modal button { height: 44px; padding: 0 22px; border: 0; border-radius: 14px; font: 16px 'Jua', sans-serif; background: #fff; color: #4A3B3F; }
+  .menu { position: fixed; inset: 0; background: rgba(40,30,33,.45); display: none; align-items: flex-end; z-index: 9; }
+  .menu.show { display: flex; }
+  .sheet { width: 100%; background: #fff; border-radius: 24px 24px 0 0; padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
+  .sheet h3 { margin: 0 0 4px; font-weight: normal; font-size: 18px; text-align: center; }
+  .sheet button { height: 48px; border: 0; border-radius: 14px; font: 16px 'Jua', sans-serif; background: #F6F1F2; color: #4A3B3F; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <button class="nav" id="prev" aria-label="이전 달">‹</button>
+    <div class="title" id="title">2027</div>
+    <button class="nav" id="next" aria-label="다음 달">›</button>
+  </div>
+
+  <div class="stage" id="stage"><canvas id="cv" aria-label="2027 달력"></canvas></div>
+
+  <div class="panel">
+    <p class="hint">버튼 고르고 날짜를 톡! · 옆으로 밀면 다음 달</p>
+    <div class="brushes">
+      <button class="brush on" data-b="go">이천 가요</button>
+      <button class="brush" data-b="stay">안 가요</button>
+      <button class="brush" data-b="erase">지우기</button>
+    </div>
+    <div class="row">
+      <button class="wk" id="wk">주말 한번에</button>
+      <button class="save" id="save">사진으로 저장</button>
+    </div>
+  </div>
+
+  <div class="menu" id="menu">
+    <div class="sheet">
+      <h3>이번 달 주말(토·일)을 한번에</h3>
+      <button data-fill="go">모두 '이천 가요'</button>
+      <button data-fill="stay">모두 '안 가요'</button>
+      <button data-fill="erase">주말 표시 지우기</button>
+      <button data-fill="cancel">닫기</button>
+    </div>
+  </div>
+
+  <div class="modal" id="modal">
+    <img id="shot" alt="저장할 달력 이미지">
+    <p>이미지를 길게 눌러 '사진 앱에 저장'을 눌러주세요</p>
+    <button id="close">닫기</button>
+  </div>
+
+<script>
+(() => {
+  const W = 390, H = 844, S = 3;
+  const RED = '#C8283D', FEST = '#6A4FB8', INK = '#4A3B3F';
+  const redDays = new Set(['1-1','2-6','2-7','2-8','2-9','3-1','5-1','5-3','5-5','5-13','6-6','7-17','7-19','8-15','8-16','9-14','9-15','9-16','10-3','10-4','10-9','10-11','12-25','12-27']);
+  const festDays = new Set(['2-21','4-6','6-9','8-8','12-22']);
+  const Hd = (d, n) => ({ d, n, c: RED }), Fd = (d, n) => ({ d, n, c: FEST });
+  const MONTHS = [
+    ['JANUARY', '새해 복 많이 깡총', '#EAF4FF', '#3F78BC', [Hd('1/1', '신정')]],
+    ['FEBRUARY', '떡국 먹고 한 살 더', '#FFF0E8', '#C9603F', [Hd('2/6~8', '설날 연휴'), Hd('2/9', '대체공휴일 (설날)'), Fd('2/21', '정월대보름')]],
+    ['MARCH', '봄바람 솔솔, 새싹 쏙', '#EFFAEF', '#3F8A54', [Hd('3/1', '삼일절')]],
+    ['APRIL', '벚꽃 사이로 깡총', '#FFEFF4', '#D0607C', [Fd('4/6', '한식')]],
+    ['MAY', '빨간 날 가득한 달', '#FFF5E6', '#C9702A', [Hd('5/1', '노동절'), Hd('5/3', '대체공휴일 (노동절)'), Hd('5/5', '어린이날'), Hd('5/13', '부처님오신날')]],
+    ['JUNE', '수박이 생각나는 밤', '#EEFBF3', '#2F8A5C', [Hd('6/6', '현충일'), Fd('6/9', '단오')]],
+    ['JULY', '장마엔 우산 쓰고 콩콩', '#ECF6FB', '#2F7DA3', [Hd('7/17', '제헌절'), Hd('7/19', '대체공휴일 (제헌절)')]],
+    ['AUGUST', '햇살 쨍쨍, 빙수 냠', '#FFFBE6', '#C08414', [Fd('8/8', '칠석'), Hd('8/15', '광복절'), Hd('8/16', '대체공휴일 (광복절)')]],
+    ['SEPTEMBER', '보름달에 소원 빌기', '#FFF8E3', '#B07F1E', [Hd('9/14~16', '추석 연휴')]],
+    ['OCTOBER', '단풍 아래 낮잠', '#FFF1E6', '#C05A26', [Hd('10/3', '개천절'), Hd('10/4', '대체공휴일 (개천절)'), Hd('10/9', '한글날'), Hd('10/11', '대체공휴일 (한글날)')]],
+    ['NOVEMBER', '귤 까먹는 계절', '#FFF4E8', '#C97418', [{ d: '', n: '빨간 날이 없어요… 토끼도 출근 중', c: '#B9A9AE' }]],
+    ['DECEMBER', '포근포근 연말', '#F2EEFF', '#6E52BE', [Fd('12/22', '동지'), Hd('12/25', '성탄절'), Hd('12/27', '대체공휴일 (성탄절)')]]
+  ];
+
+  // ---- drawing primitives: p=path, c=circle, e=ellipse, r=round rect
+  const BUNNY = [
+    { t: 'e', x: 72, y: 60, rx: 21, ry: 46, rot: -12, f: '#fff', s: INK, w: 5 },
+    { t: 'e', x: 72, y: 64, rx: 9, ry: 30, rot: -12, f: '#FFC9D3' },
+    { t: 'e', x: 128, y: 60, rx: 21, ry: 46, rot: 14, f: '#fff', s: INK, w: 5 },
+    { t: 'e', x: 128, y: 64, rx: 9, ry: 30, rot: 14, f: '#FFC9D3' },
+    { t: 'p', d: 'M28 142 C28 96 58 82 100 82 C142 82 172 96 172 142 C172 176 142 188 100 188 C58 188 28 176 28 142 Z', f: '#fff', s: INK, w: 5 },
+    { t: 'c', x: 78, y: 128, r: 7, f: INK }, { t: 'c', x: 122, y: 128, r: 7, f: INK },
+    { t: 'c', x: 80, y: 125, r: 2.4, f: '#fff' }, { t: 'c', x: 124, y: 125, r: 2.4, f: '#fff' },
+    { t: 'e', x: 62, y: 148, rx: 13, ry: 7, f: '#FFB3C2' }, { t: 'e', x: 138, y: 148, rx: 13, ry: 7, f: '#FFB3C2' },
+    { t: 'p', d: 'M91 141 Q95.5 148 100 141 Q104.5 148 109 141', s: INK, w: 4 }
+  ];
+  const ICONS = [
+    [{ t: 'p', d: 'M22 4v36M6.4 13l31.2 18M6.4 31l31.2-18', s: '#7FB2E5', w: 4 }, { t: 'c', x: 22, y: 22, r: 4, f: '#fff', s: '#7FB2E5', w: 3 }],
+    [{ t: 'p', d: 'M5 20h34c0 10-7 18-17 18S5 30 5 20z', f: '#E8A06A', s: INK, w: 2.5 }, { t: 'e', x: 15, y: 19, rx: 5, ry: 3, f: '#FFFBF0', s: INK, w: 1.8 }, { t: 'e', x: 25, y: 18, rx: 5, ry: 3, f: '#FFFBF0', s: INK, w: 1.8 }, { t: 'p', d: 'M30 12c2-3 0-5 2-8M18 11c2-3 0-5 2-8', s: '#C9B8B0', w: 2 }],
+    [{ t: 'p', d: 'M22 40V20', s: '#5DB075', w: 3.5 }, { t: 'p', d: 'M22 22C22 12 14 8 6 10c0 8 6 13 16 12z', f: '#8FD19E', s: INK, w: 2.2 }, { t: 'p', d: 'M22 18c0-8 7-12 15-10 0 7-6 11-15 10z', f: '#8FD19E', s: INK, w: 2.2 }],
+    [[22, 10], [33, 18], [29, 31], [15, 31], [11, 18]].map(([x, y]) => ({ t: 'c', x, y, r: 8, f: '#FFC1D2', s: INK, w: 2 })).concat([{ t: 'c', x: 22, y: 21, r: 5, f: '#FFE07A' }]),
+    [{ t: 'p', d: 'M22 42V24', s: '#5DB075', w: 3.5 }, { t: 'p', d: 'M22 34c-6 0-9-4-9-7 5 0 8 3 9 7z', f: '#8FD19E' }, { t: 'p', d: 'M8 14c3-8 8-10 14-6 6-4 11-2 14 6-3 10-9 12-14 12S11 24 8 14z', f: '#FF6F85', s: INK, w: 2.2 }, { t: 'p', d: 'M14 14l4 4 4-5 4 5 4-4', s: RED, w: 2 }],
+    [{ t: 'p', d: 'M3 14h38c0 13-8 22-19 22S3 27 3 14z', f: '#5DB075', s: INK, w: 2.2 }, { t: 'p', d: 'M7 14h30c0 10-6 17-15 17S7 24 7 14z', f: '#FF7A8A' }, { t: 'e', x: 16, y: 20, rx: 1.5, ry: 2.4, f: INK }, { t: 'e', x: 22, y: 24, rx: 1.5, ry: 2.4, f: INK }, { t: 'e', x: 28, y: 20, rx: 1.5, ry: 2.4, f: INK }],
+    [{ t: 'p', d: 'M3 22C3 11 12 4 22 4s19 7 19 18c-3-3-6-3-9 0-3-3-7-3-10 0-3-3-7-3-10 0-3-3-6-3-9 0z', f: '#7FC4E8', s: INK, w: 2.2 }, { t: 'p', d: 'M22 22v14c0 3-2 5-5 5s-5-2-5-5', s: INK, w: 2.6 }],
+    [{ t: 'p', d: 'M22 3v6M22 35v6M3 22h6M35 22h6M8.6 8.6l4.2 4.2M31.2 31.2l4.2 4.2M8.6 35.4l4.2-4.2M31.2 12.8l4.2-4.2', s: '#FFB33B', w: 3.2 }, { t: 'c', x: 22, y: 22, r: 9, f: '#FFD66B', s: INK, w: 2.2 }],
+    [{ t: 'c', x: 22, y: 22, r: 17, f: '#FFE58A', s: INK, w: 2.2 }, { t: 'c', x: 16, y: 17, r: 3, f: '#F5CF5E' }, { t: 'c', x: 27, y: 27, r: 4, f: '#F5CF5E' }, { t: 'c', x: 28, y: 14, r: 2, f: '#F5CF5E' }],
+    [{ t: 'p', d: 'M22 3l4 9 7-4-1 9 8 1-6 6 4 5-9 0 0 7-7-5-7 5 0-7-9 0 4-5-6-6 8-1-1-9 7 4z', f: '#FF8A4C', s: INK, w: 2 }, { t: 'p', d: 'M22 31v11', s: INK, w: 2.4 }],
+    [{ t: 'c', x: 22, y: 25, r: 16, f: '#FFA53D', s: INK, w: 2.2 }, { t: 'p', d: 'M22 9c0-3 2-5 4-6', s: INK, w: 2.2 }, { t: 'p', d: 'M24 8c4-4 10-3 12 0-4 3-9 3-12 0z', f: '#5DB075', s: INK, w: 1.8 }, { t: 'c', x: 15, y: 20, r: 2, f: '#FFD08A' }],
+    [{ t: 'r', x: 6, y: 17, w: 32, h: 23, r: 4, f: '#B9A6F5', s: INK, lw: 2.2 }, { t: 'r', x: 4, y: 12, w: 36, h: 8, r: 3, f: '#D3C6FF', s: INK, lw: 2.2 }, { t: 'p', d: 'M22 12v28', s: '#FF6F85', w: 4 }, { t: 'p', d: 'M22 12c-4-8-12-7-10-2 1 2 6 2 10 2zm0 0c4-8 12-7 10-2-1 2-6 2-10 2z', f: '#FF8FA3', s: INK, w: 1.8 }]
+  ];
+
+  function rr(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function prims(ctx, list, ox, oy, sc) {
+    ctx.save(); ctx.translate(ox, oy); ctx.scale(sc, sc);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const p of list) {
+      let path;
+      if (p.t === 'p') path = new Path2D(p.d);
+      else { path = new Path2D(); }
+      if (p.t === 'c') path.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      if (p.t === 'e') path.ellipse(p.x, p.y, p.rx, p.ry, (p.rot || 0) * Math.PI / 180, 0, Math.PI * 2);
+      if (p.t === 'r') { rr(ctx, p.x, p.y, p.w, p.h, p.r); if (p.f) { ctx.fillStyle = p.f; ctx.fill(); } if (p.s) { ctx.strokeStyle = p.s; ctx.lineWidth = p.lw; ctx.stroke(); } continue; }
+      if (p.f) { ctx.fillStyle = p.f; ctx.fill(path); }
+      if (p.s) { ctx.strokeStyle = p.s; ctx.lineWidth = p.w; ctx.stroke(path); }
+    }
+    ctx.restore();
+  }
+  const font = (px, fam) => `${px}px ${fam === 'b' ? "'Gowun Dodum'" : "'Jua'"}, 'Apple SD Gothic Neo', sans-serif`;
+
+  // ---- state
+  const KEY = 'tokki-2027-marks';
+  let marks = {};
+  try { marks = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { marks = {}; }
+  const saveMarks = () => { try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch (e) {} };
+  const now = new Date();
+  let mi = now.getFullYear() === 2027 ? now.getMonth() : 0;
+  let brush = 'go';
+
+  const G = { x: 32, y: 224, cw: (350 - 24) / 7, rh: 54 };
+
+  function draw() {
+    const cv = document.getElementById('cv');
+    const ctx = cv.getContext('2d');
+    const m = MONTHS[mi], num = mi + 1;
+    ctx.setTransform(S, 0, 0, S, 0, 0);
+    ctx.fillStyle = m[2]; ctx.fillRect(0, 0, W, H);
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+
+    // header
+    ctx.fillStyle = '#8A777C'; ctx.font = font(17); ctx.fillText('2027 · ' + m[0], 26, 50);
+    ctx.fillStyle = m[3]; ctx.font = font(76); ctx.fillText(num + '월', 24, 124);
+    ctx.fillStyle = '#6E5E62'; ctx.font = font(15, 'b'); ctx.fillText(m[1], 26, 150);
+    prims(ctx, BUNNY, 232, 28, 132 / 200);
+    prims(ctx, ICONS[mi], 318, 112, 52 / 44);
+
+    // calendar card
+    const cy = 178, ch = 14 + 26 + 6 + G.rh * 6 + 8;
+    ctx.fillStyle = 'rgba(74,59,63,0.06)'; rr(ctx, 20, cy + 6, 350, ch, 28); ctx.fill();
+    ctx.fillStyle = '#fff'; rr(ctx, 20, cy, 350, ch, 28); ctx.fill();
+    ctx.textAlign = 'center'; ctx.font = font(15);
+    '일월화수목금토'.split('').forEach((d, i) => {
+      ctx.fillStyle = i === 0 ? '#D93A4A' : i === 6 ? '#3B6BC9' : INK;
+      ctx.fillText(d, G.x + G.cw * i + G.cw / 2, cy + 32);
+    });
+    ctx.save(); ctx.strokeStyle = '#F1DDE1'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]);
+    ctx.beginPath(); ctx.moveTo(32, cy + 42); ctx.lineTo(358, cy + 42); ctx.stroke(); ctx.restore();
+
+    const first = new Date(2027, mi, 1).getDay(), dim = new Date(2027, mi + 1, 0).getDate();
+    let go = 0, stay = 0;
+    for (let d = 1; d <= dim; d++) {
+      const k = first + d - 1, col = k % 7, row = Math.floor(k / 7);
+      const cx = G.x + G.cw * col + G.cw / 2, ry = G.y + G.rh * row;
+      const key = num + '-' + d;
+      const isRed = redDays.has(key), isFest = festDays.has(key);
+      let color = INK;
+      if (col === 6) color = '#3B6BC9';
+      if (isFest) color = '#5B42A8';
+      if (col === 0) color = '#D93A4A';
+      if (isRed) color = RED;
+      if (isRed || isFest) { ctx.fillStyle = isRed ? '#FFE0E6' : '#EEE7FF'; ctx.beginPath(); ctx.arc(cx, ry + 19, 17, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = color; ctx.font = font(18); ctx.textAlign = 'center'; ctx.fillText(String(d), cx, ry + 25.5);
+      const mk = marks['2027-' + key];
+      if (mk) {
+        const go_ = mk === 'go'; go_ ? go++ : stay++;
+        ctx.fillStyle = go_ ? '#CFF0DB' : '#ECE6E8'; rr(ctx, cx - 19, ry + 38, 38, 15, 7.5); ctx.fill();
+        ctx.fillStyle = go_ ? '#2F7A52' : '#6E5E62'; ctx.font = font(11); ctx.fillText(go_ ? '이천' : '안 가요', cx, ry + 49.5);
+      }
+    }
+
+    // events card
+    let ey = cy + ch + 18;
+    const lines = [];
+    ctx.font = font(15, 'b');
+    for (const e of m[4]) {
+      const maxW = 350 - 32 - 76;
+      let cur = '', parts = [];
+      for (const ch_ of e.n) { if (ctx.measureText(cur + ch_).width > maxW) { parts.push(cur); cur = ch_; } else cur += ch_; }
+      parts.push(cur);
+      parts.forEach((t, i) => lines.push({ e, t, first: i === 0 }));
+    }
+    const eh = 28 + lines.length * 22 - 2;
+    ctx.fillStyle = 'rgba(255,255,255,0.82)'; rr(ctx, 20, ey, 350, eh, 22); ctx.fill();
+    lines.forEach((l, i) => {
+      const y = ey + 14 + i * 22 + 15;
+      if (l.first) {
+        ctx.fillStyle = l.e.c; ctx.beginPath(); ctx.arc(40, y - 5, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.textAlign = 'left'; ctx.font = font(15); ctx.fillText(l.e.d, 52, y);
+      }
+      ctx.textAlign = 'left'; ctx.fillStyle = INK; ctx.font = font(15, 'b'); ctx.fillText(l.t, l.e.d ? 112 : 52, y);
+    });
+
+    // trip summary
+    if (go || stay) {
+      ey += eh + 12;
+      ctx.font = font(15);
+      const txt = `이천 가는 날 ${go}일  ·  안 가는 날 ${stay}일`;
+      const tw = ctx.measureText(txt).width + 36;
+      ctx.fillStyle = '#fff'; rr(ctx, (W - tw) / 2, ey, tw, 34, 17); ctx.fill();
+      ctx.fillStyle = '#2F7A52'; ctx.textAlign = 'center'; ctx.fillText(txt, W / 2, ey + 22.5);
+    }
+
+    ctx.textAlign = 'center'; ctx.fillStyle = '#A8959A'; ctx.font = font(14);
+    ctx.fillText('모찌토끼 캘린더 · 2027', W / 2, H - 24);
+
+    document.body.style.setProperty('--bg', m[2]);
+    document.querySelector('meta[name=theme-color]').setAttribute('content', m[2]);
+    document.getElementById('title').textContent = `2027년 ${num}월`;
+  }
+
+  function fit() {
+    const st = document.getElementById('stage'), cv = document.getElementById('cv');
+    const s = Math.min((st.clientWidth - 20) / W, (st.clientHeight - 12) / H);
+    cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px';
+  }
+
+  function go(delta) { mi = (mi + delta + 12) % 12; draw(); }
+
+  function tapAt(clientX, clientY) {
+    const cv = document.getElementById('cv'), r = cv.getBoundingClientRect();
+    const x = (clientX - r.left) / r.width * W, y = (clientY - r.top) / r.height * H;
+    const col = Math.floor((x - G.x) / G.cw), row = Math.floor((y - G.y) / G.rh);
+    if (col < 0 || col > 6 || row < 0 || row > 5) return;
+    const first = new Date(2027, mi, 1).getDay(), dim = new Date(2027, mi + 1, 0).getDate();
+    const d = row * 7 + col - first + 1;
+    if (d < 1 || d > dim) return;
+    const k = '2027-' + (mi + 1) + '-' + d;
+    if (brush === 'erase' || marks[k] === brush) delete marks[k]; else marks[k] = brush;
+    saveMarks(); draw();
+    if (navigator.vibrate) navigator.vibrate(10);
+  }
+
+  function fillWeekends(kind) {
+    const dim = new Date(2027, mi + 1, 0).getDate();
+    for (let d = 1; d <= dim; d++) {
+      const dow = new Date(2027, mi, d).getDay();
+      if (dow !== 0 && dow !== 6) continue;
+      const k = '2027-' + (mi + 1) + '-' + d;
+      if (kind === 'erase') delete marks[k]; else marks[k] = kind;
+    }
+    saveMarks(); draw();
+  }
+
+  function dataURLtoFile(url, name) {
+    const [head, b64] = url.split(','), bin = atob(b64), arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new File([arr], name, { type: head.match(/:(.*?);/)[1] });
+  }
+
+  async function save() {
+    draw();
+    const url = document.getElementById('cv').toDataURL('image/png');
+    const name = `토끼달력-2027-${String(mi + 1).padStart(2, '0')}.png`;
+    try {
+      const file = dataURLtoFile(url, name);
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file] });
+        return;
+      }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    document.getElementById('shot').src = url;
+    document.getElementById('modal').classList.add('show');
+  }
+
+  // ---- wire up
+  const cv = document.getElementById('cv');
+  cv.width = W * S; cv.height = H * S;
+  let sx = 0, sy = 0, down = false;
+  cv.addEventListener('pointerdown', e => { down = true; sx = e.clientX; sy = e.clientY; });
+  cv.addEventListener('pointerup', e => {
+    if (!down) return; down = false;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
+    else if (Math.abs(dx) < 12 && Math.abs(dy) < 12) tapAt(e.clientX, e.clientY);
+  });
+  document.getElementById('prev').onclick = () => go(-1);
+  document.getElementById('next').onclick = () => go(1);
+  document.querySelectorAll('.brush').forEach(b => b.onclick = () => {
+    brush = b.dataset.b;
+    document.querySelectorAll('.brush').forEach(x => x.classList.toggle('on', x === b));
+  });
+  document.getElementById('wk').onclick = () => document.getElementById('menu').classList.add('show');
+  document.querySelectorAll('[data-fill]').forEach(b => b.onclick = () => {
+    if (b.dataset.fill !== 'cancel') fillWeekends(b.dataset.fill);
+    document.getElementById('menu').classList.remove('show');
+  });
+  document.getElementById('menu').addEventListener('click', e => { if (e.target.id === 'menu') e.currentTarget.classList.remove('show'); });
+  document.getElementById('save').onclick = save;
+  document.getElementById('close').onclick = () => document.getElementById('modal').classList.remove('show');
+  window.addEventListener('resize', fit);
+
+  fit(); draw();
+  // load every Korean glyph we draw, then redraw with the cute fonts
+  const allText = MONTHS.map(m => m[0] + m[1] + m[4].map(e => e.d + e.n).join('')).join('') + '0123456789월일화수목금토이천안가요는날·모찌토끼캘린더 ';
+  if (document.fonts && document.fonts.load) {
+    Promise.all([document.fonts.load(font(20), allText), document.fonts.load(font(15, 'b'), allText)])
+      .then(() => draw()).catch(() => {});
+    document.fonts.ready.then(() => draw());
+  }
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
