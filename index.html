@@ -54,6 +54,20 @@
   .menu.show { display: flex; }
   .sheet { width: 100%; background: #fff; border-radius: 24px 24px 0 0; padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
   .sheet h3 { margin: 0 0 4px; font-weight: normal; font-size: 18px; text-align: center; }
+  .wk.log { background: #DDF5E6; color: #2F7A52; }
+  .logsheet { max-height: 86dvh; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat { background: #F6F1F2; border-radius: 16px; padding: 10px 6px; text-align: center; }
+  .stat b { display: block; font-weight: normal; font-size: 26px; }
+  .stat span { font-size: 13px; color: #7A6A6E; }
+  .loglist { overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 80px; max-height: 46dvh; display: flex; flex-direction: column; gap: 12px; padding: 4px 2px; }
+  .lm h4 { margin: 0 0 6px; font-weight: normal; font-size: 16px; }
+  .lm h4 small { color: #7A6A6E; font-size: 13px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-family: 'Gowun Dodum', sans-serif; font-size: 14px; padding: 6px 10px; border-radius: 12px; background: #DDF5E6; color: #2F7A52; }
+  .chip.plan { background: #fff; border: 1.5px dashed #8CCBA4; }
+  .empty { text-align: center; color: #7A6A6E; font-family: 'Gowun Dodum', sans-serif; font-size: 14px; padding: 20px 0; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .sheet button { height: 48px; border: 0; border-radius: 14px; font: 16px 'Jua', sans-serif; background: #F6F1F2; color: #4A3B3F; }
 </style>
 </head>
@@ -75,7 +89,20 @@
     </div>
     <div class="row">
       <button class="wk" id="wk">주말 한번에</button>
-      <button class="save" id="save">사진으로 저장</button>
+      <button class="wk log" id="logbtn">기록</button>
+      <button class="save" id="save">사진 저장</button>
+    </div>
+  </div>
+
+  <div class="menu" id="logmenu">
+    <div class="sheet logsheet">
+      <h3>이천 다녀온 기록</h3>
+      <div class="stats" id="stats"></div>
+      <div class="loglist" id="loglist"></div>
+      <div class="row2">
+        <button id="copylog">기록 복사하기</button>
+        <button id="closelog">닫기</button>
+      </div>
     </div>
   </div>
 
@@ -99,10 +126,10 @@
 (() => {
   const W = 390, H = 844, S = 3;
   const RED = '#C8283D', FEST = '#6A4FB8', INK = '#4A3B3F';
-  const redDays = new Set(['1-1','2-6','2-7','2-8','2-9','3-1','5-1','5-3','5-5','5-13','6-6','7-17','7-19','8-15','8-16','9-14','9-15','9-16','10-3','10-4','10-9','10-11','12-25','12-27']);
-  const festDays = new Set(['2-21','4-6','6-9','8-8','12-22']);
+  const redDays = new Set(['2026-12-25'].concat(['1-1','2-6','2-7','2-8','2-9','3-1','5-1','5-3','5-5','5-13','6-6','7-17','7-19','8-15','8-16','9-14','9-15','9-16','10-3','10-4','10-9','10-11','12-25','12-27'].map(k => '2027-' + k)));
+  const festDays = new Set(['2026-12-22'].concat(['2-21','4-6','6-9','8-8','12-22'].map(k => '2027-' + k)));
   const Hd = (d, n) => ({ d, n, c: RED }), Fd = (d, n) => ({ d, n, c: FEST });
-  const MONTHS = [
+  const M27 = [
     ['JANUARY', '새해 복 많이 깡총', '#EAF4FF', '#3F78BC', [Hd('1/1', '신정')]],
     ['FEBRUARY', '떡국 먹고 한 살 더', '#FFF0E8', '#C9603F', [Hd('2/6~8', '설날 연휴'), Hd('2/9', '대체공휴일 (설날)'), Fd('2/21', '정월대보름')]],
     ['MARCH', '봄바람 솔솔, 새싹 쏙', '#EFFAEF', '#3F8A54', [Hd('3/1', '삼일절')]],
@@ -116,6 +143,10 @@
     ['NOVEMBER', '귤 까먹는 계절', '#FFF4E8', '#C97418', [{ d: '', n: '빨간 날이 없어요… 토끼도 출근 중', c: '#B9A9AE' }]],
     ['DECEMBER', '포근포근 연말', '#F2EEFF', '#6E52BE', [Fd('12/22', '동지'), Hd('12/25', '성탄절'), Hd('12/27', '대체공휴일 (성탄절)')]]
   ];
+  // [year, month, eng, caption, bg, accent, events, icon]
+  const MONTHS = [[2026, 12, 'DECEMBER', '2027년을 기다리며 깡총', '#EEF3FF', '#4D62B8', [Fd('12/22', '동지'), Hd('12/25', '성탄절')], 11]]
+    .concat(M27.map((a, i) => [2027, i + 1, a[0], a[1], a[2], a[3], a[4], i]));
+  const DOW = '일월화수목금토';
 
   // ---- drawing primitives: p=path, c=circle, e=ellipse, r=round rect
   const BUNNY = [
@@ -172,44 +203,47 @@
   try { marks = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { marks = {}; }
   const saveMarks = () => { try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch (e) {} };
   const now = new Date();
-  let mi = now.getFullYear() === 2027 ? now.getMonth() : 0;
+  const todayKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+  const todayNum = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+  let mi = Math.max(0, MONTHS.findIndex(m => m[0] === now.getFullYear() && m[1] === now.getMonth() + 1));
   let brush = 'go';
 
   const G = { x: 32, y: 224, cw: (350 - 24) / 7, rh: 54 };
+  const monthInfo = (m) => ({ first: new Date(m[0], m[1] - 1, 1).getDay(), dim: new Date(m[0], m[1], 0).getDate() });
 
   function draw() {
     const cv = document.getElementById('cv');
     const ctx = cv.getContext('2d');
-    const m = MONTHS[mi], num = mi + 1;
+    const m = MONTHS[mi], Y = m[0], num = m[1];
     ctx.setTransform(S, 0, 0, S, 0, 0);
-    ctx.fillStyle = m[2]; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = m[4]; ctx.fillRect(0, 0, W, H);
     ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
 
     // header
-    ctx.fillStyle = '#8A777C'; ctx.font = font(17); ctx.fillText('2027 · ' + m[0], 26, 50);
-    ctx.fillStyle = m[3]; ctx.font = font(76); ctx.fillText(num + '월', 24, 124);
-    ctx.fillStyle = '#6E5E62'; ctx.font = font(15, 'b'); ctx.fillText(m[1], 26, 150);
+    ctx.fillStyle = '#8A777C'; ctx.font = font(17); ctx.fillText(Y + ' · ' + m[2], 26, 50);
+    ctx.fillStyle = m[5]; ctx.font = font(76); ctx.fillText(num + '월', 24, 124);
+    ctx.fillStyle = '#6E5E62'; ctx.font = font(15, 'b'); ctx.fillText(m[3], 26, 150);
     prims(ctx, BUNNY, 232, 28, 132 / 200);
-    prims(ctx, ICONS[mi], 318, 112, 52 / 44);
+    prims(ctx, ICONS[m[7]], 318, 112, 52 / 44);
 
     // calendar card
     const cy = 178, ch = 14 + 26 + 6 + G.rh * 6 + 8;
     ctx.fillStyle = 'rgba(74,59,63,0.06)'; rr(ctx, 20, cy + 6, 350, ch, 28); ctx.fill();
     ctx.fillStyle = '#fff'; rr(ctx, 20, cy, 350, ch, 28); ctx.fill();
     ctx.textAlign = 'center'; ctx.font = font(15);
-    '일월화수목금토'.split('').forEach((d, i) => {
+    DOW.split('').forEach((d, i) => {
       ctx.fillStyle = i === 0 ? '#D93A4A' : i === 6 ? '#3B6BC9' : INK;
       ctx.fillText(d, G.x + G.cw * i + G.cw / 2, cy + 32);
     });
     ctx.save(); ctx.strokeStyle = '#F1DDE1'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]);
     ctx.beginPath(); ctx.moveTo(32, cy + 42); ctx.lineTo(358, cy + 42); ctx.stroke(); ctx.restore();
 
-    const first = new Date(2027, mi, 1).getDay(), dim = new Date(2027, mi + 1, 0).getDate();
+    const { first, dim } = monthInfo(m);
     let go = 0, stay = 0;
     for (let d = 1; d <= dim; d++) {
       const k = first + d - 1, col = k % 7, row = Math.floor(k / 7);
       const cx = G.x + G.cw * col + G.cw / 2, ry = G.y + G.rh * row;
-      const key = num + '-' + d;
+      const key = `${Y}-${num}-${d}`;
       const isRed = redDays.has(key), isFest = festDays.has(key);
       let color = INK;
       if (col === 6) color = '#3B6BC9';
@@ -217,8 +251,9 @@
       if (col === 0) color = '#D93A4A';
       if (isRed) color = RED;
       if (isRed || isFest) { ctx.fillStyle = isRed ? '#FFE0E6' : '#EEE7FF'; ctx.beginPath(); ctx.arc(cx, ry + 19, 17, 0, Math.PI * 2); ctx.fill(); }
+      if (key === todayKey) { ctx.strokeStyle = m[5]; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(cx, ry + 19, 17.5, 0, Math.PI * 2); ctx.stroke(); }
       ctx.fillStyle = color; ctx.font = font(18); ctx.textAlign = 'center'; ctx.fillText(String(d), cx, ry + 25.5);
-      const mk = marks['2027-' + key];
+      const mk = marks[key];
       if (mk) {
         const go_ = mk === 'go'; go_ ? go++ : stay++;
         ctx.fillStyle = go_ ? '#CFF0DB' : '#ECE6E8'; rr(ctx, cx - 19, ry + 38, 38, 15, 7.5); ctx.fill();
@@ -230,7 +265,7 @@
     let ey = cy + ch + 18;
     const lines = [];
     ctx.font = font(15, 'b');
-    for (const e of m[4]) {
+    for (const e of m[6]) {
       const maxW = 350 - 32 - 76;
       let cur = '', parts = [];
       for (const ch_ of e.n) { if (ctx.measureText(cur + ch_).width > maxW) { parts.push(cur); cur = ch_; } else cur += ch_; }
@@ -259,11 +294,11 @@
     }
 
     ctx.textAlign = 'center'; ctx.fillStyle = '#A8959A'; ctx.font = font(14);
-    ctx.fillText('모찌토끼 캘린더 · 2027', W / 2, H - 24);
+    ctx.fillText('모찌토끼 캘린더 · ' + Y, W / 2, H - 24);
 
-    document.body.style.setProperty('--bg', m[2]);
-    document.querySelector('meta[name=theme-color]').setAttribute('content', m[2]);
-    document.getElementById('title').textContent = `2027년 ${num}월`;
+    document.body.style.setProperty('--bg', m[4]);
+    document.querySelector('meta[name=theme-color]').setAttribute('content', m[4]);
+    document.getElementById('title').textContent = `${Y}년 ${num}월`;
   }
 
   function fit() {
@@ -274,10 +309,10 @@
 
   function go(delta) {
     const n = mi + delta;
-    if (n < 0 || n > 11) return; // 2027 only: no wrapping from January back to December
+    if (n < 0 || n > MONTHS.length - 1) return;
     mi = n; draw();
     document.getElementById('prev').style.visibility = mi === 0 ? 'hidden' : 'visible';
-    document.getElementById('next').style.visibility = mi === 11 ? 'hidden' : 'visible';
+    document.getElementById('next').style.visibility = mi === MONTHS.length - 1 ? 'hidden' : 'visible';
   }
 
   function tapAt(clientX, clientY) {
@@ -285,24 +320,62 @@
     const x = (clientX - r.left) / r.width * W, y = (clientY - r.top) / r.height * H;
     const col = Math.floor((x - G.x) / G.cw), row = Math.floor((y - G.y) / G.rh);
     if (col < 0 || col > 6 || row < 0 || row > 5) return;
-    const first = new Date(2027, mi, 1).getDay(), dim = new Date(2027, mi + 1, 0).getDate();
+    const m = MONTHS[mi], { first, dim } = monthInfo(m);
     const d = row * 7 + col - first + 1;
     if (d < 1 || d > dim) return;
-    const k = '2027-' + (mi + 1) + '-' + d;
+    const k = `${m[0]}-${m[1]}-${d}`;
     if (brush === 'erase' || marks[k] === brush) delete marks[k]; else marks[k] = brush;
     saveMarks(); draw();
     if (navigator.vibrate) navigator.vibrate(10);
   }
 
   function fillWeekends(kind) {
-    const dim = new Date(2027, mi + 1, 0).getDate();
+    const m = MONTHS[mi], { dim } = monthInfo(m);
     for (let d = 1; d <= dim; d++) {
-      const dow = new Date(2027, mi, d).getDay();
+      const dow = new Date(m[0], m[1] - 1, d).getDay();
       if (dow !== 0 && dow !== 6) continue;
-      const k = '2027-' + (mi + 1) + '-' + d;
+      const k = `${m[0]}-${m[1]}-${d}`;
       if (kind === 'erase') delete marks[k]; else marks[k] = kind;
     }
     saveMarks(); draw();
+  }
+
+  // ---- 이천 기록
+  function goDates() {
+    return Object.keys(marks).filter(k => marks[k] === 'go').map(k => {
+      const [y, mo, d] = k.split('-').map(Number);
+      return { y, mo, d, n: y * 10000 + mo * 100 + d, dow: DOW[new Date(y, mo - 1, d).getDay()] };
+    }).sort((a, b) => a.n - b.n);
+  }
+  function openLog() {
+    const list = goDates();
+    const done = list.filter(x => x.n <= todayNum), plan = list.filter(x => x.n > todayNum);
+    const stayN = Object.values(marks).filter(v => v === 'stay').length;
+    document.getElementById('stats').innerHTML =
+      `<div class="stat"><b>${done.length}</b><span>다녀온 날</span></div>` +
+      `<div class="stat"><b>${plan.length}</b><span>갈 예정</span></div>` +
+      `<div class="stat"><b>${stayN}</b><span>안 가는 날</span></div>`;
+    const box = document.getElementById('loglist');
+    if (!list.length) { box.innerHTML = '<p class="empty">아직 기록이 없어요.<br>달력에서 \'이천 가요\'로 날짜를 표시해 보세요!</p>'; }
+    else {
+      const groups = {};
+      list.forEach(x => { const g = `${x.y}년 ${x.mo}월`; (groups[g] = groups[g] || []).push(x); });
+      box.innerHTML = Object.keys(groups).slice().reverse().map(g =>
+        `<div class="lm"><h4>${g} <small>· ${groups[g].length}번</small></h4><div class="chips">` +
+        groups[g].map(x => `<span class="chip ${x.n > todayNum ? 'plan' : ''}">${x.mo}/${x.d}(${x.dow})${x.n > todayNum ? ' 예정' : ''}</span>`).join('') +
+        '</div></div>').join('');
+    }
+    document.getElementById('logmenu').classList.add('show');
+  }
+  async function copyLog() {
+    const list = goDates();
+    const done = list.filter(x => x.n <= todayNum);
+    const txt = '🐰 이천 다녀온 기록 (' + done.length + '번)\n' +
+      (list.length ? list.map(x => `${x.y}.${x.mo}.${x.d}(${x.dow})${x.n > todayNum ? ' 예정' : ''}`).join('\n') : '아직 없어요');
+    const btn = document.getElementById('copylog');
+    try { await navigator.clipboard.writeText(txt); btn.textContent = '복사했어요!'; }
+    catch (e) { window.prompt('아래 내용을 복사하세요', txt); }
+    setTimeout(() => { btn.textContent = '기록 복사하기'; }, 1500);
   }
 
   function dataURLtoFile(url, name) {
@@ -314,7 +387,7 @@
   async function save() {
     draw();
     const url = document.getElementById('cv').toDataURL('image/png');
-    const name = `토끼달력-2027-${String(mi + 1).padStart(2, '0')}.png`;
+    const name = `토끼달력-${MONTHS[mi][0]}-${String(MONTHS[mi][1]).padStart(2, '0')}.png`;
     try {
       const file = dataURLtoFile(url, name);
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -350,12 +423,16 @@
   });
   document.getElementById('menu').addEventListener('click', e => { if (e.target.id === 'menu') e.currentTarget.classList.remove('show'); });
   document.getElementById('save').onclick = save;
+  document.getElementById('logbtn').onclick = openLog;
+  document.getElementById('copylog').onclick = copyLog;
+  document.getElementById('closelog').onclick = () => document.getElementById('logmenu').classList.remove('show');
+  document.getElementById('logmenu').addEventListener('click', e => { if (e.target.id === 'logmenu') e.currentTarget.classList.remove('show'); });
   document.getElementById('close').onclick = () => document.getElementById('modal').classList.remove('show');
   window.addEventListener('resize', fit);
 
   fit(); go(0);
   // load every Korean glyph we draw, then redraw with the cute fonts
-  const allText = MONTHS.map(m => m[0] + m[1] + m[4].map(e => e.d + e.n).join('')).join('') + '0123456789월일화수목금토이천안가요는날·모찌토끼캘린더 ';
+  const allText = MONTHS.map(m => m[2] + m[3] + m[6].map(e => e.d + e.n).join('')).join('') + '0123456789월일화수목금토이천안가요는날·모찌토끼캘린더 ';
   if (document.fonts && document.fonts.load) {
     Promise.all([document.fonts.load(font(20), allText), document.fonts.load(font(15, 'b'), allText)])
       .then(() => draw()).catch(() => {});
